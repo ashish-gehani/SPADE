@@ -215,6 +215,67 @@ public final class OtlpDecoder {
      * read message by message. It is not converted to a text representation of
      * the array. Values reported as strings remain strings.
      */
+    /**
+     * Decodes the log records of one OTLP-JSON {@code LogsData} line, passing
+     * each to {@code sink}. A line without {@code resourceLogs} (a traces line)
+     * yields nothing; an unparseable line is skipped, as for spans.
+     */
+    public static void decodeLogs(String line, Consumer<OtlpLogRecord> sink) {
+        if (line.indexOf("\"resourceLogs\"") < 0) {
+            return;
+        }
+        try {
+            JSONArray resourceLogsArray = new JSONObject(line).optJSONArray("resourceLogs");
+            if (resourceLogsArray == null) {
+                return;
+            }
+            for (int r = 0; r < resourceLogsArray.length(); r++) {
+                JSONObject resourceLogs = resourceLogsArray.optJSONObject(r);
+                if (resourceLogs == null) {
+                    continue;
+                }
+                JSONObject resource = resourceLogs.optJSONObject("resource");
+                Map<String, Object> resourceValues = attributesToTypedMap(
+                        resource == null ? null : resource.optJSONArray("attributes"));
+                JSONArray scopeLogsArray = resourceLogs.optJSONArray("scopeLogs");
+                if (scopeLogsArray == null) {
+                    continue;
+                }
+                for (int s = 0; s < scopeLogsArray.length(); s++) {
+                    JSONObject scopeLogs = scopeLogsArray.optJSONObject(s);
+                    if (scopeLogs == null) {
+                        continue;
+                    }
+                    JSONObject scope = scopeLogs.optJSONObject("scope");
+                    JSONArray records = scopeLogs.optJSONArray("logRecords");
+                    if (records == null) {
+                        continue;
+                    }
+                    for (int i = 0; i < records.length(); i++) {
+                        JSONObject json = records.optJSONObject(i);
+                        if (json == null) {
+                            continue;
+                        }
+                        OtlpLogRecord record = new OtlpLogRecord();
+                        record.traceId = json.optString("traceId", "");
+                        record.spanId = json.optString("spanId", "");
+                        long time = Values.parseLong(json.optString("timeUnixNano", null), 0);
+                        record.timeUnixNano = time != 0 ? time
+                                : Values.parseLong(json.optString("observedTimeUnixNano", null), 0);
+                        record.scopeName = scope == null ? "" : scope.optString("name", "");
+                        record.scopeVersion = scope == null ? "" : scope.optString("version", "");
+                        record.typedAttributes = attributesToTypedMap(json.optJSONArray("attributes"));
+                        record.resourceTypedAttributes = resourceValues;
+                        record.body = anyValueToObject(json.optJSONObject("body"));
+                        sink.accept(record);
+                    }
+                }
+            }
+        } catch (Exception e) {
+            logger.log(Level.WARNING, "Skipping unparseable log line (" + line.length() + " chars)", e);
+        }
+    }
+
     public static Map<String, Object> attributesToTypedMap(JSONArray attributes) {
         Map<String, Object> map = new HashMap<>();
         if (attributes == null) {

@@ -32,6 +32,7 @@ import java.util.logging.Logger;
 import spade.core.AbstractReporter;
 import spade.core.Settings;
 import spade.reporter.otlp.OtlpDecoder;
+import spade.reporter.otlp.OtlpLogRecord;
 import spade.reporter.otlp.OtlpSpan;
 import spade.utility.HelperFunctions;
 
@@ -55,7 +56,7 @@ public abstract class Otel extends AbstractReporter {
     private volatile boolean shutdown = false;
 
     /**
-     * Applies the combined configuration settings before the reporter starts
+     * Applies the configuration settings before the reporter starts
      * reading spans. If this method throws an exception, the reporter will
      * not start.
      */
@@ -156,5 +157,14 @@ public abstract class Otel extends AbstractReporter {
     // decoded and its spans are processed just as they are during normal use.
     protected void handleLine(String line) {
         OtlpDecoder.decode(line, this::mapSpan);
+        OtlpDecoder.decodeLogs(line, this::mapLogRecord);
+    }
+
+    /**
+     * Receives a decoded OpenTelemetry log record. Log records are not mapped
+     * to provenance by themselves; a subclass may use them to complete the
+     * spans they describe. The default ignores them.
+     */
+    protected void mapLogRecord(OtlpLogRecord record) {
     }
 }
