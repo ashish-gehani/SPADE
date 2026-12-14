@@ -274,7 +274,7 @@ elif [ "$N" = 2 ]; then
     mark "B10 begin"
     out=$(sudo docker run --rm -v "$OUT/spawn-child:/spawn-child:ro" alpine \
         sh -c 'readlink /proc/self/ns/pid; /spawn-child')
-    truth "B10 clone3-in-container X=$(echo "$out" | digits) child_ns_pid=$(echo "$out" | sed -n 2p)"
+    truth "B10 posix_spawn-in-container X=$(echo "$out" | digits) child_ns_pid=$(echo "$out" | sed -n 2p)"
     mark "B10 end"; sleep 1
 
     mark "B11 begin"

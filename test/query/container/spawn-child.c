@@ -2,7 +2,9 @@
  * B10: start /bin/true with posix_spawn and wait for it.
  *
  * Built static against glibc, so that inside an alpine container posix_spawn is
- * glibc's, which creates the child with clone3 (musl, alpine's libc, uses clone).
+ * glibc's, which tries clone3 before clone (musl, alpine's libc, uses only clone).
+ * Docker's default seccomp profile refuses clone3, so under it the child is
+ * created with clone.
  * Prints the child's PID as the program sees it, inside its PID namespace.
  *
  * Build: gcc -static -O2 -o spawn-child spawn-child.c

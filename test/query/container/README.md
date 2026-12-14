@@ -74,7 +74,7 @@ __Files__:
 | `f17check.py` | B13: whether every execve after an unshare or setns gives a version with the namespace step's labels (in PostgreSQL) |
 | `compare-input.py` | Compares auditd's log with everything the Audit reporter read, by serial number and, within each event, by record type |
 | `cgroup-sampler.py` | Traces 3 and 4's ground truth: which processes ran in which container, from `/proc/<pid>/cgroup` |
-| `spawn-child.c` | B10: starts a child with `posix_spawn`, which static glibc does with clone3 |
+| `spawn-child.c` | B10: starts a child with `posix_spawn`: glibc tries clone3, which Docker's default seccomp profile refuses, and then uses clone |
 | `af-unix-capture.py` | Diagnostic only: a second reader of auditd's af_unix socket (the plugin serves one client, so not during a trace) |
 
 __Things that silently spoil a trace__ (each is handled by `trace.sh`):
