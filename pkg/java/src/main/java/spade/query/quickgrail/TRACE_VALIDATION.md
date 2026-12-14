@@ -93,7 +93,8 @@ X stands for a container's PID namespace ID, Y for a second one.
   "sleep 1; true"'`. Its PID 1 is its own reaper and never calls execve.
 - **B9.** B7 again with `netIO=false`.
 - **B10.** In an alpine container, a static glibc program starts `/bin/true`
-  with `posix_spawn`, which glibc 2.39 does with clone3.
+  with `posix_spawn`. glibc 2.39 tries clone3 first; Docker's default seccomp
+  profile refuses it, so the child is created with clone.
 - **B11.** `sudo unshare --pid --fork sh -c '...'`, run directly by SPADE's
   user (F18).
 - **B13.** From a root shell: (a) `unshare --pid sh -c 'sleep 2; true'`
@@ -166,9 +167,9 @@ Per scenario: B1 one container per `docker run`, its init, `sh` and `sleep`
 labeled and runc's stage 1 not; B2 the exec'd `sh` and `sleep` with the
 `sleep 60` container's ID; B3 nothing; B4 X's processes with X's ID and Y's
 with Y's; B5 the `unshare` child and its `sh`; B6 a different ID for each run
-of the reused namespace; B8 bubblewrap's sandbox; B10 the clone3 child; B11
-the container started through sudo; B13 the processes after the unshare or
-setns and execve.
+of the reused namespace; B8 bubblewrap's sandbox; B10 the `posix_spawn`
+child; B11 the container started through sudo; B13 the processes after the
+unshare or setns and execve.
 
 **Results** (2026-11-08). Each replay was complete: the three storages held
 the recording's graph (Part B's table).
@@ -191,9 +192,15 @@ are the two runs of 4026532418, each with its own ID, and B2's exec'd `sh`
 and `sleep` have the second's; B4's X (4026532482, run 1) and the nested Y
 (4026532542) each have their own; B5's namespace is labeled and the host's
 `unshare` is not; B6's eight runs of 4026532482 have eight IDs; bubblewrap's
-sandbox (B8, 4026532322) is labeled; B10's clone3 child, B11's container and
-B13's processes are labeled with their runs. In M, the 46 runs of the 33
-containers have 46 IDs, the two runs of 4026532470 included.
+sandbox (B8, 4026532322) is labeled; B10's `posix_spawn` child, B11's
+container and B13's processes are labeled with their runs. In M, the 46 runs
+of the 33 containers have 46 IDs, the two runs of 4026532470 included.
+
+**clone3.** Inside containers, only runc's init created anything with clone3:
+its own threads, before any seccomp profile applies. All 319 of them (58, 15,
+217 and 29 in traces 1 to 4) are labeled with their runs on every storage. No
+process inside a container was created with clone3; the record of such a
+process was checked only on the host (Part A).
 
 **Transforming again.** Trace 2 was transformed a second time on PostgreSQL,
 after `$base` held the first transform's labeled copy (10,882 vertices,
